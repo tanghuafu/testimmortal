@@ -3,7 +3,8 @@
 #
 #   对应上游的「Build OpenWrt using releases files」流程，但：
 #     - 内核仓库默认 tanghuafu/testkerl、usage 默认 beta（该仓库只有 kernel_beta / kernel_rk35xx）
-#     - 打包前先用 scripts/check-kernel.sh 把内核可用版本列出来，避免 404 重试 10 分钟
+#     - 打包自己逐机型调 remake：坏的那个跳过/记失败，好的照常出包并上传（见 scripts/package-boards.sh）
+#     - 每个机型开工前用 scripts/check-kernel.sh 验内核在不在，避免 404 重试 10 分钟
 #     - 支持三选一取 rootfs：rootfs_url / rootfs_tag+rootfs_asset / 自动取最新
 #============================================================================================
 
@@ -38,271 +39,10 @@ on:
         default: ""
         type: string
       openwrt_board:
-        description: "Select device board"
+        description: "机型名，可用逗号分隔多个（如 s905l3b,a311d-oes）；all=全部，amlogic/rockchip=按平台，也可用 _ 连接多个"
         required: false
         default: "all"
-        type: choice
-        options:
-          - all
-          - s905d_s905l3a_s905l3b_a311d-oes_s922x-oes-plus_wxy-oect_allwinner
-          - allwinner
-          - amlogic
-          - rockchip
-          - rockchip50
-          - rockchip50_100
-          - rockchip100_150
-          - first50
-          - range50_100
-          - range100_150
-          - last50
-          - a311d-oes_s922x-oes-plus_wxy-oect
-          - nsy-g16-plus_nsy-g68-plus_bdy-g18-pro_bdy-g98
-          - s905d_s905x3_s912_s922x-ct2000
-          - a311d
-          - a311d-oes
-          - alark35-3500
-          - anas3035
-          - ai3399-c
-          - aio-3399b
-          - aio-3399c
-          - aio-3399c-ai
-          - bdkj-bd-one
-          - bdy-g18-pro
-          - bdy-g98
-          - beikeyun
-          - boca-tcn100
-          - boca-tcn200
-          - bt-100m
-          - bt-1000m
-          - cd1000
-          - chainedbox
-          - cm3588-nas
-          - crrc
-          - dc-a588
-          - dg3399
-          - dg-nas-lite
-          - dg-tn3568
-          - dlfr100
-          - e20c
-          - e25
-          - eaidk-610
-          - easepi-a2
-          - easepi-r2
-          - elfboard-elf2
-          - emb3531
-          - fine3399
-          - firefly-itx-3588j
-          - firefly-jd4
-          - firefly-rk3399
-          - fmx1-pro
-          - fmx1-pro-b
-          - gea-6319
-          - gzpeite-p01
-          - h28k
-          - h339pc
-          - h618-ai-douhe
-          - h618-devboard
-          - h66k
-          - h68k
-          - h69k
-          - h88k
-          - h88k-v3
-          - h96-max-m2
-          - hd9901
-          - hk1-rbox-k8s
-          - houzzkit-f1
-          - hs530r
-          - ht2
-          - hugsun-x99
-          - indiedroid-nova
-          - ipc-r
-          - jp-tvbox
-          - kickpi-k11c-v12
-          - king3399
-          - kylin3399
-          - lckfb-tspi
-          - lckfb-tspi-3m
-          - leez
-          - lubancat-1
-          - lubancat-2
-          - lubancat-3
-          - lubancat-4
-          - lubancat-5
-          - lx-r3s
-          - lyt-t68m
-          - lz-d3568
-          - lz-d3588
-          - lz-k3568
-          - lzk4
-          - md1000
-          - mrkaio-m68s
-          - mytv-net1
-          - nanopc-t4
-          - nanopc-t6
-          - nanopi-m5
-          - nanopi-r5c
-          - nanopi-r5s
-          - nanopi-som
-          - nsy-g16-plus
-          - nsy-g68-plus
-          - orangepi-3b
-          - orangepi-5-plus
-          - orangepi-5-pro
-          - orangepi-5-ultra
-          - orangepi-5b
-          - orangepi-zero3
-          - painet-p3
-          - painet-p5
-          - panther-x2
-          - photonicat
-          - quarkpi-ca2
-          - r66s
-          - r68s
-          - recomputer-rk3576-devkit
-          - renegade-rk3328
-          - rk3318-box
-          - roceos-k40pro
-          - rock-5-itx
-          - rock-3a
-          - rock-3b
-          - rock-3c
-          - rock5b
-          - rock5c
-          - ruisen-box
-          - s905
-          - s905-beelink-mini
-          - s905-mxqpro-plus
-          - s905d
-          - s905d-ki-pro
-          - s905d-sml5442tw
-          - s905d3-khadas-vim3l
-          - s905l
-          - s905l-aurora-1s
-          - s905l-b860av21u
-          - s905l-mg101
-          - s905l2
-          - s905l2-e900v21e
-          - s905l2-wojia
-          - s905l3
-          - s905l3-cm211
-          - s905l3-unt400g1
-          - s905l3-unt402a
-          - s905l3a
-          - s905l3a-cm311
-          - s905l3a-m401a
-          - s905l3b
-          - s905l3b-e900v21d
-          - s905l3b-e900v22d
-          - s905l3b-e900v22e
-          - s905l3b-ip103h
-          - s905l3b-m302a
-          - s905l3b-rg020et-ca
-          - s905l3b-unt403a
-          - s905lb-ipbs9505
-          - s905lb-q96-mini
-          - s905lb-r3300l
-          - s905mb
-          - s905w
-          - s905w-w95
-          - s905w-x96-mini
-          - s905w-x96w
-          - s905x
-          - s905x-b860h
-          - s905x-nexbox-a95x
-          - s905x-t95
-          - s905x-tbee
-          - s905x-tx9
-          - s905x2
-          - s905x2-b860h-v5
-          - s905x2-km3
-          - s905x2-x96max-2g
-          - s905x2-hg680fj
-          - s905x2-w103d
-          - s905x3
-          - s905x3-2101
-          - s905x3-a100
-          - s905x3-a95xf3
-          - s905x3-a95xf3-gb
-          - s905x3-b
-          - s905x3-h96max
-          - s905x3-hk1
-          - s905x3-ip1001m
-          - s905x3-q1
-          - s905x3-q2
-          - s905x3-tox1
-          - s905x3-tx3
-          - s905x3-tx3-bz
-          - s905x3-ugoosx3
-          - s905x3-whale
-          - s905x3-x88-pro-x3
-          - s905x3-yzd-s18
-          - s905x3-x96air
-          - s905x3-x96air-gb
-          - s905x3-x96max
-          - s912
-          - s912-h96pro-plus
-          - s912-m8s-pro
-          - s912-nexbox-a1
-          - s912-nexbox-a2
-          - s912-onecloudpro
-          - s912-phicomm-t1
-          - s912-t95z-plus
-          - s912-tx8-max
-          - s912-tx9-pro-2g
-          - s912-tx9-pro-3g
-          - s912-x92
-          - s912-zyxq-fake
-          - s922x
-          - s922x-ct2000
-          - s922x-gtking
-          - s922x-gtkingpro-h
-          - s922x-odroid-n2
-          - s922x-oes-plus
-          - s922x-reva
-          - s922x-ugoos-am6
-          - seewo-sv21
-          - seewo-sv50
-          - smart-am40
-          - smart-am60
-          - station-m1
-          - station-m2
-          - station-p2
-          - sv-33a6x
-          - sv-33a6x-vpu
-          - swan1-w28
-          - sw799
-          - sz3390
-          - taram
-          - tanix-tx6
-          - tb-ls3399
-          - tn3399
-          - torder-r10d
-          - tpm312
-          - tps781
-          - tqc-a01
-          - tvi3315a
-          - vontar-h618
-          - vplus
-          - wocyber-a3
-          - wxy-oect
-          - wxy-oect-mod
-          - x88pro13
-          - x88pro20
-          - x96-max-plus-ultra
-          - x98h
-          - x98h-100mb
-          - xiaobao
-          - xingyicloud
-          - ydzy-box
-          - youyeetoo-r1-v3
-          - youyeetoo-yy3568
-          - youyeetoo-yy3588
-          - yskj
-          - z93a
-          - zcube1-max
-          - zk-r39a
-          - ztl-a568
-          - zysj
+        type: string
       openwrt_kernel:
         description: "Select kernel version"
         required: false
@@ -404,7 +144,6 @@ jobs:
           armsr_tarfile_path="openwrt/output"
           [[ -d "${armsr_tarfile_path}" ]] || mkdir -p ${armsr_tarfile_path}
           ln -sf /builder/openwrt ${{ github.workspace }}/openwrt
-          ln -sf /builder/openwrt /home/runner/work/_actions/ophub/amlogic-s9xxx-openwrt/main/openwrt
 
           rootfs_url="${{ inputs.rootfs_url }}"
           rootfs_tag="${{ inputs.rootfs_tag }}"
@@ -464,32 +203,27 @@ jobs:
           echo "REPO_BRANCH=${REPO_BRANCH}" >> ${GITHUB_ENV}
           echo "status=success" >> ${GITHUB_OUTPUT}
 
-      - name: Check kernel availability
-        run: |
-          bash scripts/check-kernel.sh "${{ inputs.kernel_repo }}" "${{ inputs.kernel_usage }}" \
-               "${{ inputs.openwrt_kernel }}" "${{ secrets.GITHUB_TOKEN }}"
-
-      - name: Patch upstream packaging layer
-        run: |
-          bash scripts/patch-upstream-action.sh
-
+      # 逐机型打包：坏的那个跳过/记失败，好的照常出包，全部收进 packaged-images/
+      # 不再用 `uses: ophub/...@main`，因为那个 action 里 `sudo ./remake` 一失败，
+      # 后面的 PACKAGED_STATUS 就写不进去，Upload 会被跳过 —— 打好的镜像全废。
       - name: Package OpenWrt for target boards
-        if: ${{ steps.down.outputs.status == 'success' && !cancelled() }}
-        uses: ophub/amlogic-s9xxx-openwrt@main
-        with:
-          openwrt_path: openwrt/output/*rootfs.tar.gz
-          openwrt_ip: ${{ inputs.openwrt_ip }}
-          openwrt_size: ${{ inputs.openwrt_size }}
-          openwrt_board: ${{ inputs.openwrt_board }}
-          openwrt_kernel: ${{ inputs.openwrt_kernel }}
-          auto_kernel: ${{ inputs.auto_kernel }}
-          kernel_repo: ${{ inputs.kernel_repo }}
-          kernel_usage: ${{ inputs.kernel_usage }}
-          builder_name: ${{ inputs.builder_name }}
+        id: pack
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bash scripts/package-boards.sh \
+            "/builder/openwrt/output/*rootfs.tar.gz" \
+            "${{ inputs.openwrt_board }}" \
+            "${{ inputs.kernel_repo }}" "${{ inputs.kernel_usage }}" \
+            "${{ inputs.auto_kernel }}" "${{ inputs.openwrt_kernel }}" \
+            "${{ inputs.openwrt_ip }}" "${{ inputs.openwrt_size }}" \
+            "${{ inputs.builder_name }}"
 
+      # 只要产出了镜像就上传，不看打包步骤成没成功
       - name: Upload packaged OpenWrt to Release
         uses: ophub/upload-to-releases@main
-        if: ${{ env.PACKAGED_STATUS == 'success' && !cancelled() }}
+        if: ${{ always() && !cancelled() && env.PACKAGE_OK != '' && env.PACKAGE_OK != '0' }}
         with:
           tag: ${{ env.build_tag }}
           artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
@@ -506,3 +240,10 @@ jobs:
             - Kernel repo: `${{ inputs.kernel_repo }}` / usage: `${{ inputs.kernel_usage }}`
             ### Install to EMMC
             - Login to OpenWrt -> `System` -> `Amlogic Service` -> `Install OpenWrt`
+
+      # 一个镜像都没出，才算这一轮失败；出了部分镜像只是警告
+      - name: Report package result
+        if: ${{ always() && (env.PACKAGE_OK == '' || env.PACKAGE_OK == '0') }}
+        run: |
+          echo "::error::本轮没有产出任何镜像（机型 ${{ inputs.openwrt_board }}），原因见上面每个机型的 [kernel] / remake 输出"
+          exit 1

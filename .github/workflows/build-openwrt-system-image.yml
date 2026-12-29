@@ -591,36 +591,30 @@ jobs:
           make_latest: true
           gh_token: ${{ secrets.GITHUB_TOKEN }}
 
-      # 先确认内核仓库里真的有 kernel_<usage> 和对应版本，避免打包阶段 404 重试 10 分钟才报错
-      - name: Check kernel availability
-        if: ${{ steps.clean.outputs.status == 'success' && !cancelled() }}
-        run: |
-          bash scripts/check-kernel.sh "${{ inputs.kernel_repo }}" "${{ inputs.kernel_usage }}" \
-               "${{ inputs.openwrt_kernel }}" "${{ secrets.GITHUB_TOKEN }}"
-
-      # 把 overlay/ 里的补丁叠加到上游打包层（make-openwrt），改的是 runner 上的上游副本，
-      # 本仓库依旧不保存上游代码。overlay/ 为空时这一步什么都不做。
-      - name: Patch upstream packaging layer
-        if: ${{ steps.clean.outputs.status == 'success' && !cancelled() }}
-        run: |
-          bash scripts/patch-upstream-action.sh
-
+      # 逐机型打包：坏的那个跳过/记失败，好的照常出包并上传（不再"一个报错全废"）
+      # 这里不再用 `uses: ophub/...@main`：那个 action 里 `sudo ./remake` 一失败，
+      # PACKAGED_STATUS 就写不进 GITHUB_ENV，下面的 Upload 会被整步跳过。
+      # 脚本会复用 $UPSTREAM_DIR 这份上游副本，并把 overlay/ 打上去；
+      # 每个机型开工前还会用 check-kernel.sh 验一次内核在不在。
       - name: Package OpenWrt for target boards
+        id: pack
         if: ${{ steps.clean.outputs.status == 'success' && !cancelled() }}
-        uses: ophub/amlogic-s9xxx-openwrt@main
-        with:
-          openwrt_path: openwrt/output/*rootfs.tar.gz
-          openwrt_ip: ${{ inputs.openwrt_ip }}
-          openwrt_board: ${{ inputs.openwrt_board }}
-          openwrt_kernel: ${{ inputs.openwrt_kernel }}
-          auto_kernel: ${{ inputs.auto_kernel }}
-          kernel_repo: ${{ inputs.kernel_repo }}
-          kernel_usage: ${{ inputs.kernel_usage }}
-          builder_name: ${{ inputs.builder_name }}
+        continue-on-error: true
+        env:
+          UPSTREAM_DIR: ${{ env.UPSTREAM_DIR }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bash scripts/package-boards.sh \
+            "openwrt/output/*rootfs.tar.gz" \
+            "${{ inputs.openwrt_board }}" \
+            "${{ inputs.kernel_repo }}" "${{ inputs.kernel_usage }}" \
+            "${{ inputs.auto_kernel }}" "${{ inputs.openwrt_kernel }}" \
+            "${{ inputs.openwrt_ip }}" "" "${{ inputs.builder_name }}"
 
+      # 只要产出了镜像就上传，不看打包步骤成没成功
       - name: Upload packaged OpenWrt to Release
         uses: ophub/upload-to-releases@main
-        if: ${{ env.PACKAGED_STATUS == 'success' && !cancelled() }}
+        if: ${{ always() && !cancelled() && env.PACKAGE_OK != '' && env.PACKAGE_OK != '0' }}
         with:
           tag: ${{ env.build_tag }}
           artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
@@ -642,4 +636,11 @@ jobs:
             - [${{ env.REPO_NAME }}](${{ env.REPO_URL }}/tree/${{ env.REPO_BRANCH }})
             ### Applicable Platform
             - 🐧 `arm64`
-            - 🐋 Docker image: https://hub.docker.com/u/ophub
+            - 🐋 Docker image: https://hub.docker.com/u/ophub/
+
+      # 一个镜像都没出，才算这一轮失败；出了部分镜像只是警告
+      - name: Report package result
+        if: ${{ always() && (env.PACKAGE_OK == '' || env.PACKAGE_OK == '0') }}
+        run: |
+          echo "::error::本轮没有产出任何镜像（机型 ${{ inputs.openwrt_board }}），原因见上面每个机型的 [kernel] / remake 输出"
+          exit 1
