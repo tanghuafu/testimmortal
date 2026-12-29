@@ -13,7 +13,9 @@
 #       overlay/make-openwrt/openwrt-files/common-files/etc/model_database.conf
 #       overlay/make-openwrt/openwrt-files/different-files/<board>/rootfs/...
 #
-#   用法: bash scripts/patch-upstream-action.sh
+#   用法: bash scripts/patch-upstream-action.sh [上游目录]
+#     不给参数时自动去 _actions/ 里找（uses: 调用时用）
+#     给了参数就把 overlay 打到那个目录上（scripts/package-boards.sh 自己 clone 的那份）
 #   幂等：每次都是覆盖拷贝，重复运行结果一致
 #============================================================================================
 
@@ -22,6 +24,7 @@ set -euo pipefail
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SELF_DIR}/.." && pwd)"
 OVERLAY_DIR="${REPO_DIR}/overlay"
+TARGET_DIR="${1:-}"
 
 log() { echo -e "[overlay] $*"; }
 
@@ -46,12 +49,18 @@ find_action_dir() {
     return 1
 }
 
-ACTION_DIR="$(find_action_dir || true)"
-if [[ -z "${ACTION_DIR}" ]]; then
-    echo "::error::找不到上游 ophub action 目录，无法打 overlay 补丁（workflow 里 uses: ophub/amlogic-s9xxx-openwrt@... 是否存在？）"
-    exit 1
+if [[ -n "${TARGET_DIR}" ]]; then
+    ACTION_DIR="${TARGET_DIR}"
+    [[ -f "${ACTION_DIR}/action.yml" || -f "${ACTION_DIR}/remake" ]] || {
+        echo "::error::指定的上游目录不像 ophub 打包层（没有 action.yml / remake）: ${ACTION_DIR}"; exit 1; }
+else
+    ACTION_DIR="$(find_action_dir || true)"
+    if [[ -z "${ACTION_DIR}" ]]; then
+        echo "::error::找不到上游 ophub action 目录，无法打 overlay 补丁（workflow 里 uses: ophub/amlogic-s9xxx-openwrt@... 是否存在？）"
+        exit 1
+    fi
 fi
-log "上游 action 目录: ${ACTION_DIR}"
+log "上游目录: ${ACTION_DIR}"
 
 #-------------------------------------------------- 3. 逐个文件覆盖 + 校验
 failed=0
