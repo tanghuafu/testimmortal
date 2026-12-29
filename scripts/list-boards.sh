@@ -80,9 +80,18 @@ row_key() {           # $1="机型|平台|build|tag"
 }
 
 # 按 tag 过滤（USAGE=- 时不过滤）
+#   usage = stable/flippy/beta：只留「机型库 tag 是 stable（会被替换成该 usage）」的机型，
+#                              也就是不会去碰 rk35xx / rk3588 / s905x4 这些专用内核的机型。
+#   usage = rk35xx/rk3588/s905x4：只留机型库 tag 就是它的机型（rockchip 那批）。
 keep_row() {
     [[ "${USAGE}" == "-" ]] && return 0
-    [[ "$(row_key "${1}")" == "${USAGE}" ]]
+    local tag
+    tag="$(row_tags "${1}")"
+    tag="${tag%%/*}"
+    case "${USAGE}" in
+        stable|flippy|beta) [[ "${tag}" == "stable" || "${tag}" == "${USAGE}" ]] ;;
+        *)                  [[ "${tag}" == "${USAGE}" ]] ;;
+    esac
 }
 
 board_of() { echo "${1%%|*}"; }
@@ -91,77 +100,123 @@ build_of() { local r="${1#*|}"; r="${r#*|}"; echo "${r%%|*}"; }
 
 USAGE_OK="${USAGE}"
 
+# 机型名 → "平台|build|tags" 索引（同一机型重复出现时取第一条）
+declare -A ROW_OF=()
+for r in "${ROWS[@]}"; do
+    _b="${r%%|*}"
+    [[ -n "${ROW_OF[${_b}]:-}" ]] || ROW_OF[${_b}]="${r#*|}"
+done
+unset _b
+
+row_plat()  { local v="$1"; echo "${v%%|*}"; }
+row_build() { local v="$1"; v="${v#*|}"; echo "${v%%|*}"; }
+row_tags()  { local v="$1"; echo "${v##*|}"; }
+row_key()   { local k; k="$(row_tags "$1")"; k="${k%%/*}"; [[ "${k}" == "stable" ]] && k="${USAGE_OK}"; echo "${k}"; }
+
+# 按 tag 过滤（USAGE=- 时不过滤）
+#   usage = stable/flippy/beta：只留「机型库 tag 是 stable（会被替换成该 usage）」的机型，
+#                              也就是不会去碰 rk35xx / rk3588 / s905x4 这些专用内核的机型。
+#   usage = rk35xx/rk3588/s905x4：只留机型库 tag 就是它的机型（rockchip 那批）。
+keep_row() {
+    [[ "${USAGE}" == "-" ]] && return 0
+    local tag
+    tag="$(row_tags "${1}")"
+    tag="${tag%%/*}"
+    case "${USAGE}" in
+        stable|flippy|beta) [[ "${tag}" == "stable" || "${tag}" == "${USAGE}" ]] ;;
+        *)                  [[ "${tag}" == "${USAGE}" ]] ;;
+    esac
+}
+
+# 机型名 → 行（找不到返回空），走索引，O(1)
+tag_of_board() { [[ -n "${ROW_OF[$1]:-}" ]] && { echo "${ROW_OF[$1]}"; return 0; }; return 1; }
+
+board_of() { echo "${1%%|*}"; }
+plat_of()  { local r="${1#*|}"; echo "${r%%|*}"; }
+build_of() { local r="${1#*|}"; r="${r#*|}"; echo "${r%%|*}"; }
+
 # build=yes 的全部机型（remake 用 sort -u 顺序）
 mapfile -t ALL_BOARDS < <(
     for r in "${ROWS[@]}"; do [[ "$(build_of "${r}")" == "yes" ]] && board_of "${r}"; done | sort -u
 )
 
-# 机型名 → 该行的 tag（找不到就空）
-tag_of_board() {
-    local b="$1" r
-    for r in "${ROWS[@]}"; do
-        [[ "$(board_of "${r}")" == "${b}" ]] && { echo "${r}"; return 0; }
-    done
-    return 1
-}
-
 # ---------------------------------------------------------------- 展开
-declare -a PICK=() DROPPED=()
+declare -a PICK=()
+declare -a DROPPED=()
 declare -A SEEN=()
 
-emit() {   # $1=机型名 $2=来源行（可为空）
-    local b="$1" row="$2"
+emit() {   # $1=机型名 $2=来源行"平台|build|tags"（可为空）
+    local b="$1"
+    local row="$2"
     [[ -n "${SEEN[${b}]:-}" ]] && return 0
     SEEN[${b}]=1
     if [[ -n "${row}" ]] && ! keep_row "${row}"; then
-        DROPPED+=("${b}（需要 kernel_$(row_key "${row}")）")
+        DROPPED+=("${b}（机型库 tag=$(row_tags "${row}")）")
         return 0
     fi
     PICK+=("${b}")
 }
 
 slice_arr() {   # $1=start $2=count，打印切片
-    local start="$1" count="$2" i
+    local start="$1"
+    local count="$2"
+    local i
     for ((i = start; i < start + count && i < ${#ALL_BOARDS[@]}; i++)); do
         echo "${ALL_BOARDS[i]}"
     done
 }
 
 expand_token() {
-    local t="$1" i plats
+    local t="$1"
+    local b
     case "${t}" in
         all)
             for b in "${ALL_BOARDS[@]}"; do emit "${b}" "$(tag_of_board "${b}" || true)"; done
             ;;
         first[0-9]*|last[0-9]*)
-            local n="${t#first}"; [[ "${t}" == last* ]] && n="${t#last}"
+            local n
             if [[ "${t}" == last* ]]; then
-                local start=$(( ${#ALL_BOARDS[@]} - n )); ((start < 0)) && start=0
+                n="${t#last}"
+                local start
+                start=$(( ${#ALL_BOARDS[@]} - n ))
+                ((start < 0)) && start=0
                 for b in $(slice_arr "${start}" "${n}"); do emit "${b}" "$(tag_of_board "${b}" || true)"; done
             else
+                n="${t#first}"
                 for b in $(slice_arr 0 "${n}"); do emit "${b}" "$(tag_of_board "${b}" || true)"; done
             fi
             ;;
         range[0-9]*_[0-9]*)
-            local s="${t#range}" e="${s#*_}"; s="${s%%_*}"
+            local s
+            local e
+            s="${t#range}"
+            e="${s#*_}"
+            s="${s%%_*}"
             for b in $(slice_arr "${s}" "$((e - s))"); do emit "${b}" "$(tag_of_board "${b}" || true)"; done
             ;;
         amlogic[0-9]*|rockchip[0-9]*|allwinner[0-9]*)
-            local plat="${t%%[0-9]*}" rng="${t#"${plat}"}"
-            mapfile -t plats < <(
-                for r in "${ROWS[@]}"; do
-                    [[ "$(build_of "${r}")" == "yes" && "$(plat_of "${r}")" == "${plat}" ]] && board_of "${r}"
-                done | sort -u
-            )
+            local plat
+            local rng
+            plat="${t%%[0-9]*}"
+            rng="${t#"${plat}"}"
+            local -a plats=()
+            local r
+            for r in "${ROWS[@]}"; do
+                [[ "$(build_of "${r}")" == "yes" && "$(plat_of "${r}")" == "${plat}" ]] && plats+=("$(board_of "${r}")")
+            done
+            mapfile -t plats < <(for p in "${plats[@]}"; do echo "${p}"; done | sort -u)
             if [[ "${rng}" =~ ^([0-9]+)_([0-9]+)$ ]]; then
-                for b in "${plats[@]:${BASH_REMATCH[1]}:$((BASH_REMATCH[2] - BASH_REMATCH[1]))}"; do emit "${b}" "$(tag_of_board "${b}" || true)"; done
+                local from="${BASH_REMATCH[1]}"
+                local to="${BASH_REMATCH[2]}"
+                for b in "${plats[@]:from:$((to - from))}"; do emit "${b}" "$(tag_of_board "${b}" || true)"; done
             else
                 for b in "${plats[@]:0:${rng}}"; do emit "${b}" "$(tag_of_board "${b}" || true)"; done
             fi
             ;;
         amlogic|rockchip|allwinner)
+            local r
             for r in "${ROWS[@]}"; do
-                [[ "$(build_of "${r}")" == "yes" && "$(plat_of "${r}")" == "${t}" ]] && emit "$(board_of "${r}")" "${r}"
+                [[ "$(build_of "${r}")" == "yes" && "$(plat_of "${r}")" == "${t}" ]] && emit "$(board_of "${r}")" "${r#*|}"
             done
             ;;
         *)
@@ -177,16 +232,18 @@ expand_token() {
 }
 
 # 逗号分组 → 每组先看是不是分组写法，否则按下划线拆机型
-IFS=',' read -ra GROUPS <<< "${TOKENS// /}"
-for g in "${GROUPS[@]}"; do
+# 注意：不要用 GROUPS 作变量名 —— bash 把它当特殊数组（组 ID 列表），
+# 在 bash 5.1+ 里赋值会被静默拒绝，read -ra GROUPS 永远拿到 [0]="<GID>"。
+IFS=',' read -ra _GROUPS_TOKENS <<< "${TOKENS// /}"
+for g in "${_GROUPS_TOKENS[@]}"; do
     [[ -z "${g}" ]] && continue
     case "${g}" in
         all|first[0-9]*|last[0-9]*|range[0-9]*_[0-9]*|amlogic|rockchip|allwinner|amlogic[0-9]*|rockchip[0-9]*|allwinner[0-9]*)
             expand_token "${g}"
             ;;
         *)
-            IFS='_' read -ra PARTS <<< "${g}"
-            for p in "${PARTS[@]}"; do [[ -n "${p}" ]] && expand_token "${p}"; done
+            IFS='_' read -ra _PARTS <<< "${g}"
+            for p in "${_PARTS[@]}"; do [[ -n "${p}" ]] && expand_token "${p}"; done
             ;;
     esac
 done

@@ -49,6 +49,25 @@ REPO_DIR="$(cd "${SELF_DIR}/.." && pwd)"
 log() { echo -e "[package] $*"; }
 warn() { echo "::warning::$*"; }
 
+# 把 remake 这轮产出的镜像从 ${UP}/openwrt/out 搬到 ${OUT}（每个机型跑完就搬一次，
+# 这样即使下一个机型把 out 清空/覆盖，已经打好的也不会丢），打印搬走的文件数。
+collect_output() {
+    local n=0
+    local f
+    [[ -d "${UP}/openwrt/out" ]] || { echo 0; return 0; }
+    shopt -s nullglob
+    for f in "${UP}/openwrt/out"/*; do
+        [[ -f "${f}" ]] || continue
+        case "${f}" in
+            *.img|*.img.gz|*.tar.gz|*.zip|*.sha256sums|*-sha256sums.txt|*.txt) ;;
+            *) continue ;;
+        esac
+        mv -f "${f}" "${OUT}/" && n=$((n + 1))
+    done
+    shopt -u nullglob
+    echo "${n}"
+}
+
 declare -a OK_BOARDS=() FAIL_BOARDS=() SKIP_BOARDS=()
 
 #-------------------------------------------------- 1. 找到 rootfs

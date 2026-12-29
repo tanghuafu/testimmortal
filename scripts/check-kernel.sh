@@ -154,18 +154,34 @@ hdr=(-H "Accept: application/vnd.github+json" -H "User-Agent: openwrt-kernel-che
 # 资产存在还不够：remake 会在解包后的目录里找 boot-<版本>*.tar.gz / dtb-<平台>-<版本>*.tar.gz，
 # 如果包内文件名里的版本号和资产名不一样（例如资产叫 6.12.174.tar.gz，里面却是 6.1.174 的文件），
 # remake 会跑完前面几步再报 "Missing kernel files for [ 6.12.174 ]"。这里只拉包的前 500KB 看文件名。
+list_assets() {   # $1=key，打印该 release 的全部资产名（每行一个）；取不到返回 1
+    local key="$1" html names
+    html="$(curl -fsSL --retry 2 --max-time 60 -H "User-Agent: Mozilla/5.0" \
+        "https://github.com/${REPO}/releases/expanded_assets/kernel_${key}" 2>/dev/null || true)"
+    names="$(echo "${html}" | grep -oE '/releases/download/[^"?]+' | sed 's|.*/||' | sort -u)"
+    if [[ -z "${names}" && -n "${TOKEN}" ]]; then
+        names="$(curl -fsSL --retry 2 --max-time 60 "${hdr[@]}" \
+            "https://api.github.com/repos/${REPO}/releases/tags/kernel_${key}" 2>/dev/null \
+            | jq -r '[.assets[]? | .name] | .[]' 2>/dev/null || true)"
+    fi
+    [[ -n "${names}" ]] || return 1
+    echo "${names}"
+}
+
 probe_asset() {   # $1=key $2=ver；返回 1 表示资产名与包内文件名明显不一致
     local key="${1}" ver="${2}" url part files
     [[ "${KERNEL_PROBE:-1}" == "0" ]] && return 0
     url="https://github.com/${REPO}/releases/download/kernel_${key}/${ver}.tar.gz"
     # tar 读截断的流会报错，忽略；只看已经列出来的前几条
-    part="$(curl -fsSL -m 180 -r 0-500000 "${url}" 2>/dev/null | tar -tz 2>/dev/null | head -n 10 || true)"
-    files="$(echo "${part}" | grep -E '(^|/)(boot|dtb|modules)-' || true)"
+    part="$(curl -fsSL -m 180 -r 0-800000 "${url}" 2>/dev/null | tar -tz 2>/dev/null | head -n 40 || true)"
+    # 先去掉包里那层以版本命名的顶层目录（例如 "6.12.174/"）再比文件名，
+    # 否则 "6.12.174/dtb-rockchip-6.1.174-...tar.gz" 会因为路径前缀命中 6.12.174 而误判为一致。
+    files="$(echo "${part}" | sed 's|^[^/]*/||' | grep -E '(^|/)(boot|dtb|modules)-' || true)"
     if [[ -z "${files}" ]]; then
         log "  (没探到包内文件名，跳过这项检查)"
         return 0
     fi
-    if echo "${files}" | grep -Fq -- "${ver}"; then
+    if echo "${files}" | grep -Fq -- "-${ver}"; then
         log "  ✔ 包内文件名与资产名一致: $(echo "${files}" | head -n 1)"
         return 0
     fi
@@ -177,13 +193,14 @@ probe_asset() {   # $1=key $2=ver；返回 1 表示资产名与包内文件名�
 FAILED=0
 REPORT=()
 for key in "${KEYS[@]}"; do
-    rel_url="https://api.github.com/repos/${REPO}/releases/tags/kernel_${key}"
-    if ! json="$(curl -fsSL --retry 2 --max-time 60 "${hdr[@]}" "${rel_url}" 2>/dev/null)"; then
+    # 资产列表优先走 GitHub 网页的 expanded_assets 接口（和 remake 用的同一招）：
+    # 不需要 token、也不吃 API 每分钟 60 次的匿名限额（共享 runner 上经常已经被打满，
+    # 打满时会误报"没有这个 release"，于是所有机型都被判"内核不可用"而跳过）。
+    if ! names="$(list_assets "${key}")"; then
         FAILED=1
-        REPORT+=("kernel_${key}: 仓库 ${REPO} 里没有这个 release")
+        REPORT+=("kernel_${key}: 仓库 ${REPO} 里没有这个 release（或取资产列表失败）")
         continue
     fi
-    names="$(echo "${json}" | jq -r '[.assets[]? | .name] | .[]' 2>/dev/null)"
 
     for v in ${NEED[${key}]}; do
         if [[ "${v}" == *.y ]]; then
