@@ -1,0 +1,508 @@
+#============================================================================================
+# 只打包：拿已经编译好的 rootfs 直接出各机型刷机包（不重编 OpenWrt）
+#
+#   对应上游的「Build OpenWrt using releases files」流程，但：
+#     - 内核仓库默认 tanghuafu/testkerl、usage 默认 beta（该仓库只有 kernel_beta / kernel_rk35xx）
+#     - 打包前先用 scripts/check-kernel.sh 把内核可用版本列出来，避免 404 重试 10 分钟
+#     - 支持三选一取 rootfs：rootfs_url / rootfs_tag+rootfs_asset / 自动取最新
+#============================================================================================
+
+name: Package OpenWrt from rootfs
+
+on:
+  repository_dispatch:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "rootfs 来自哪个源码分支（用于匹配 release tag）"
+        required: false
+        default: "immortalwrt_master"
+        type: choice
+        options:
+          - openwrt_main
+          - lede_master
+          - immortalwrt_master
+      rootfs_url:
+        description: "直接给 rootfs.tar.gz 的下载地址（留空则按 release 找）"
+        required: false
+        default: ""
+        type: string
+      rootfs_tag:
+        description: "release tag（留空=自动匹配最新 OpenWrt_<分支>_* ）"
+        required: false
+        default: ""
+        type: string
+      rootfs_asset:
+        description: "release 里的 asset 名（留空=自动取 *-rootfs.tar.gz）"
+        required: false
+        default: ""
+        type: string
+      openwrt_board:
+        description: "Select device board"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - s905d_s905l3a_s905l3b_a311d-oes_s922x-oes-plus_wxy-oect_allwinner
+          - allwinner
+          - amlogic
+          - rockchip
+          - rockchip50
+          - rockchip50_100
+          - rockchip100_150
+          - first50
+          - range50_100
+          - range100_150
+          - last50
+          - a311d-oes_s922x-oes-plus_wxy-oect
+          - nsy-g16-plus_nsy-g68-plus_bdy-g18-pro_bdy-g98
+          - s905d_s905x3_s912_s922x-ct2000
+          - a311d
+          - a311d-oes
+          - alark35-3500
+          - anas3035
+          - ai3399-c
+          - aio-3399b
+          - aio-3399c
+          - aio-3399c-ai
+          - bdkj-bd-one
+          - bdy-g18-pro
+          - bdy-g98
+          - beikeyun
+          - boca-tcn100
+          - boca-tcn200
+          - bt-100m
+          - bt-1000m
+          - cd1000
+          - chainedbox
+          - cm3588-nas
+          - crrc
+          - dc-a588
+          - dg3399
+          - dg-nas-lite
+          - dg-tn3568
+          - dlfr100
+          - e20c
+          - e25
+          - eaidk-610
+          - easepi-a2
+          - easepi-r2
+          - elfboard-elf2
+          - emb3531
+          - fine3399
+          - firefly-itx-3588j
+          - firefly-jd4
+          - firefly-rk3399
+          - fmx1-pro
+          - fmx1-pro-b
+          - gea-6319
+          - gzpeite-p01
+          - h28k
+          - h339pc
+          - h618-ai-douhe
+          - h618-devboard
+          - h66k
+          - h68k
+          - h69k
+          - h88k
+          - h88k-v3
+          - h96-max-m2
+          - hd9901
+          - hk1-rbox-k8s
+          - houzzkit-f1
+          - hs530r
+          - ht2
+          - hugsun-x99
+          - indiedroid-nova
+          - ipc-r
+          - jp-tvbox
+          - kickpi-k11c-v12
+          - king3399
+          - kylin3399
+          - lckfb-tspi
+          - lckfb-tspi-3m
+          - leez
+          - lubancat-1
+          - lubancat-2
+          - lubancat-3
+          - lubancat-4
+          - lubancat-5
+          - lx-r3s
+          - lyt-t68m
+          - lz-d3568
+          - lz-d3588
+          - lz-k3568
+          - lzk4
+          - md1000
+          - mrkaio-m68s
+          - mytv-net1
+          - nanopc-t4
+          - nanopc-t6
+          - nanopi-m5
+          - nanopi-r5c
+          - nanopi-r5s
+          - nanopi-som
+          - nsy-g16-plus
+          - nsy-g68-plus
+          - orangepi-3b
+          - orangepi-5-plus
+          - orangepi-5-pro
+          - orangepi-5-ultra
+          - orangepi-5b
+          - orangepi-zero3
+          - painet-p3
+          - painet-p5
+          - panther-x2
+          - photonicat
+          - quarkpi-ca2
+          - r66s
+          - r68s
+          - recomputer-rk3576-devkit
+          - renegade-rk3328
+          - rk3318-box
+          - roceos-k40pro
+          - rock-5-itx
+          - rock-3a
+          - rock-3b
+          - rock-3c
+          - rock5b
+          - rock5c
+          - ruisen-box
+          - s905
+          - s905-beelink-mini
+          - s905-mxqpro-plus
+          - s905d
+          - s905d-ki-pro
+          - s905d-sml5442tw
+          - s905d3-khadas-vim3l
+          - s905l
+          - s905l-aurora-1s
+          - s905l-b860av21u
+          - s905l-mg101
+          - s905l2
+          - s905l2-e900v21e
+          - s905l2-wojia
+          - s905l3
+          - s905l3-cm211
+          - s905l3-unt400g1
+          - s905l3-unt402a
+          - s905l3a
+          - s905l3a-cm311
+          - s905l3a-m401a
+          - s905l3b
+          - s905l3b-e900v21d
+          - s905l3b-e900v22d
+          - s905l3b-e900v22e
+          - s905l3b-ip103h
+          - s905l3b-m302a
+          - s905l3b-rg020et-ca
+          - s905l3b-unt403a
+          - s905lb-ipbs9505
+          - s905lb-q96-mini
+          - s905lb-r3300l
+          - s905mb
+          - s905w
+          - s905w-w95
+          - s905w-x96-mini
+          - s905w-x96w
+          - s905x
+          - s905x-b860h
+          - s905x-nexbox-a95x
+          - s905x-t95
+          - s905x-tbee
+          - s905x-tx9
+          - s905x2
+          - s905x2-b860h-v5
+          - s905x2-km3
+          - s905x2-x96max-2g
+          - s905x2-hg680fj
+          - s905x2-w103d
+          - s905x3
+          - s905x3-2101
+          - s905x3-a100
+          - s905x3-a95xf3
+          - s905x3-a95xf3-gb
+          - s905x3-b
+          - s905x3-h96max
+          - s905x3-hk1
+          - s905x3-ip1001m
+          - s905x3-q1
+          - s905x3-q2
+          - s905x3-tox1
+          - s905x3-tx3
+          - s905x3-tx3-bz
+          - s905x3-ugoosx3
+          - s905x3-whale
+          - s905x3-x88-pro-x3
+          - s905x3-yzd-s18
+          - s905x3-x96air
+          - s905x3-x96air-gb
+          - s905x3-x96max
+          - s912
+          - s912-h96pro-plus
+          - s912-m8s-pro
+          - s912-nexbox-a1
+          - s912-nexbox-a2
+          - s912-onecloudpro
+          - s912-phicomm-t1
+          - s912-t95z-plus
+          - s912-tx8-max
+          - s912-tx9-pro-2g
+          - s912-tx9-pro-3g
+          - s912-x92
+          - s912-zyxq-fake
+          - s922x
+          - s922x-ct2000
+          - s922x-gtking
+          - s922x-gtkingpro-h
+          - s922x-odroid-n2
+          - s922x-oes-plus
+          - s922x-reva
+          - s922x-ugoos-am6
+          - seewo-sv21
+          - seewo-sv50
+          - smart-am40
+          - smart-am60
+          - station-m1
+          - station-m2
+          - station-p2
+          - sv-33a6x
+          - sv-33a6x-vpu
+          - swan1-w28
+          - sw799
+          - sz3390
+          - taram
+          - tanix-tx6
+          - tb-ls3399
+          - tn3399
+          - torder-r10d
+          - tpm312
+          - tps781
+          - tqc-a01
+          - tvi3315a
+          - vontar-h618
+          - vplus
+          - wocyber-a3
+          - wxy-oect
+          - wxy-oect-mod
+          - x88pro13
+          - x88pro20
+          - x96-max-plus-ultra
+          - x98h
+          - x98h-100mb
+          - xiaobao
+          - xingyicloud
+          - ydzy-box
+          - youyeetoo-r1-v3
+          - youyeetoo-yy3568
+          - youyeetoo-yy3588
+          - yskj
+          - z93a
+          - zcube1-max
+          - zk-r39a
+          - ztl-a568
+          - zysj
+      openwrt_kernel:
+        description: "Select kernel version"
+        required: false
+        default: "6.12.y_6.18.y"
+        type: choice
+        options:
+          - 5.10.y
+          - 5.15.y
+          - 6.1.y
+          - 6.6.y
+          - 6.12.y
+          - 6.18.y
+          - 5.10.y_5.15.y
+          - 6.1.y_6.6.y
+          - 6.12.y_6.18.y
+          - 6.1.y_6.12.y
+          - 6.1.y_6.18.y
+      auto_kernel:
+        description: "Auto use the latest kernel"
+        required: false
+        default: true
+        type: boolean
+      kernel_repo:
+        description: "Set the kernel repository"
+        required: false
+        default: "tanghuafu/testkerl"
+        type: choice
+        options:
+          - ophub/kernel
+          - tanghuafu-blip/kernel
+          - tanghuafu/testkerl
+      kernel_usage:
+        description: "Set the tags of the stable kernel."
+        required: false
+        default: "beta"
+        type: choice
+        options:
+          - stable
+          - flippy
+          - beta
+      openwrt_ip:
+        description: "Set OpenWrt default IP address."
+        required: false
+        default: "192.168.1.1"
+        type: string
+      openwrt_size:
+        description: "Set boot/rootfs size(MiB)."
+        required: false
+        default: ""
+        type: string
+      builder_name:
+        description: "Set OpenWrt builder signature."
+        required: false
+        default: "ophub"
+        type: choice
+        options:
+          - ophub
+          - angel
+          - yourname
+
+env:
+  TZ: Etc/UTC
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    if: ${{ github.event.repository.owner.id == github.event.sender.id }}
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Create virtual disk for extended storage
+        id: disk
+        run: |
+          root_avail=$(df --block-size=1G / | tail -1 | awk '{print $4}')
+          root_size=$(( root_avail - 4 ))
+          [[ "${root_size}" -gt 0 ]] || { echo "Error: Insufficient space on /: ${root_avail}G available"; exit 1; }
+          sudo truncate -s "${root_size}"G /root.img
+          build_dev=$(sudo losetup --find --show /root.img)
+          echo "Using /: ${root_size}G"
+          sudo mkfs.xfs -f -i sparse=0 -b size=4096 "${build_dev}"
+          sudo mkdir -p /builder
+          sudo mount "${build_dev}" /builder
+          sudo chown -R runner:runner /builder
+          df -Th
+          echo "status=success" >> ${GITHUB_OUTPUT}
+
+      - name: Fetch OpenWrt rootfs
+        id: down
+        working-directory: /builder
+        run: |
+          source_branch_input="${{ inputs.source_branch }}"
+          REPO_NAME="${source_branch_input%_*}"
+          REPO_BRANCH="${source_branch_input##*_}"
+
+          armsr_tarfile_path="openwrt/output"
+          [[ -d "${armsr_tarfile_path}" ]] || mkdir -p ${armsr_tarfile_path}
+          ln -sf /builder/openwrt ${{ github.workspace }}/openwrt
+          ln -sf /builder/openwrt /home/runner/work/_actions/ophub/amlogic-s9xxx-openwrt/main/openwrt
+
+          rootfs_url="${{ inputs.rootfs_url }}"
+          rootfs_tag="${{ inputs.rootfs_tag }}"
+          rootfs_asset="${{ inputs.rootfs_asset }}"
+          gh_api="https://api.github.com/repos/${{ github.repository }}"
+          gh_hdr=(-H "Accept: application/vnd.github+json" -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}")
+
+          if [[ -n "${rootfs_url}" ]]; then
+              echo "使用直接给出的地址: ${rootfs_url}"
+              openwrt_filename="${rootfs_url##*/}"
+              curl -fsSL --retry 3 "${rootfs_url}" -o "${armsr_tarfile_path}/${openwrt_filename}" ||
+                  { echo "Error: 下载失败"; exit 1; }
+          else
+              if [[ -z "${rootfs_tag}" ]]; then
+                  rootfs_tag="$(curl -fsSL "${gh_hdr[@]}" "${gh_api}/releases?per_page=30" |
+                      jq -r --arg RTK "OpenWrt_${source_branch_input}_" \
+                      '[.[] | select(.tag_name | contains($RTK))] | sort_by(.published_at) | reverse | .[0].tag_name // empty')"
+              fi
+              if [[ -z "${rootfs_tag}" || "${rootfs_tag}" == "null" ]]; then
+                  echo "Error: 找不到 OpenWrt_${source_branch_input}_* 的 release，请用 rootfs_tag 或 rootfs_url 指定"
+                  exit 1
+              fi
+              echo "使用 release tag: ${rootfs_tag}"
+
+              rel_json="$(curl -fsSL "${gh_hdr[@]}" "${gh_api}/releases/tags/${rootfs_tag}")"
+              if [[ -z "${rootfs_asset}" ]]; then
+                  rootfs_asset="$(echo "${rel_json}" |
+                      jq -r '[.assets[] | select(.name | endswith("-rootfs.tar.gz"))] | sort_by(.updated_at) | reverse | .[0].name // empty')"
+              fi
+              if [[ -z "${rootfs_asset}" || "${rootfs_asset}" == "null" ]]; then
+                  echo "Error: 该 release 里没有 *-rootfs.tar.gz"
+                  exit 1
+              fi
+              echo "使用 asset: ${rootfs_asset}"
+
+              asset_url="$(echo "${rel_json}" | jq -r --arg n "${rootfs_asset}" '.assets[] | select(.name==$n) | .url')"
+              curl -fsSL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+                  -H "Accept: application/octet-stream" "${asset_url}" \
+                  -o "${armsr_tarfile_path}/${rootfs_asset}" || { echo "Error: 下载失败"; exit 1; }
+              openwrt_filename="${rootfs_asset}"
+          fi
+
+          ls -lh "${armsr_tarfile_path}/"
+          # 校验确实是 OpenWrt rootfs（tar 里要有 etc/openwrt_release）
+          tar -tzf "${armsr_tarfile_path}/${openwrt_filename}" 2>/dev/null | grep -q 'etc/openwrt_release' ||
+              { echo "Error: ${openwrt_filename} 不是 OpenWrt rootfs tar.gz"; exit 1; }
+
+          case "${REPO_NAME}" in
+              immortalwrt) SRC_URL="https://github.com/immortalwrt/immortalwrt" ;;
+              lede)        SRC_URL="https://github.com/coolsnowwolf/lede" ;;
+              *)           SRC_URL="https://github.com/openwrt/openwrt" ;;
+          esac
+
+          echo "build_tag=OpenWrt_${{ inputs.source_branch }}_images_$(date +"%Y.%m.%d")" >> ${GITHUB_ENV}
+          echo "REPO_URL=${SRC_URL}" >> ${GITHUB_ENV}
+          echo "REPO_NAME=${REPO_NAME}" >> ${GITHUB_ENV}
+          echo "REPO_BRANCH=${REPO_BRANCH}" >> ${GITHUB_ENV}
+          echo "status=success" >> ${GITHUB_OUTPUT}
+
+      - name: Check kernel availability
+        run: |
+          bash scripts/check-kernel.sh "${{ inputs.kernel_repo }}" "${{ inputs.kernel_usage }}" \
+               "${{ inputs.openwrt_kernel }}" "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Patch upstream packaging layer
+        run: |
+          bash scripts/patch-upstream-action.sh
+
+      - name: Package OpenWrt for target boards
+        if: ${{ steps.down.outputs.status == 'success' && !cancelled() }}
+        uses: ophub/amlogic-s9xxx-openwrt@main
+        with:
+          openwrt_path: openwrt/output/*rootfs.tar.gz
+          openwrt_ip: ${{ inputs.openwrt_ip }}
+          openwrt_size: ${{ inputs.openwrt_size }}
+          openwrt_board: ${{ inputs.openwrt_board }}
+          openwrt_kernel: ${{ inputs.openwrt_kernel }}
+          auto_kernel: ${{ inputs.auto_kernel }}
+          kernel_repo: ${{ inputs.kernel_repo }}
+          kernel_usage: ${{ inputs.kernel_usage }}
+          builder_name: ${{ inputs.builder_name }}
+
+      - name: Upload packaged OpenWrt to Release
+        uses: ophub/upload-to-releases@main
+        if: ${{ env.PACKAGED_STATUS == 'success' && !cancelled() }}
+        with:
+          tag: ${{ env.build_tag }}
+          artifacts: ${{ env.PACKAGED_OUTPUTPATH }}/*
+          allow_updates: true
+          remove_artifacts: false
+          replaces_artifacts: true
+          make_latest: true
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ### OpenWrt Image Information
+            - Default IP: `${{ inputs.openwrt_ip }}`
+            - Default username: `root`
+            - Default password: `password`
+            - Kernel repo: `${{ inputs.kernel_repo }}` / usage: `${{ inputs.kernel_usage }}`
+            ### Install to EMMC
+            - Login to OpenWrt -> `System` -> `Amlogic Service` -> `Install OpenWrt`

@@ -319,15 +319,16 @@ on:
       kernel_repo:
         description: "Set the kernel repository"
         required: false
-        default: "tanghuafu-blip/kernel"
+        default: "tanghuafu/testkerl"
         type: choice
         options:
           - ophub/kernel
           - tanghuafu-blip/kernel
+          - tanghuafu/testkerl
       kernel_usage:
         description: "Set the tags of the stable kernel."
         required: false
-        default: "stable"
+        default: "beta"
         type: choice
         options:
           - stable
@@ -589,6 +590,13 @@ jobs:
           replaces_artifacts: true
           make_latest: true
           gh_token: ${{ secrets.GITHUB_TOKEN }}
+
+      # 先确认内核仓库里真的有 kernel_<usage> 和对应版本，避免打包阶段 404 重试 10 分钟才报错
+      - name: Check kernel availability
+        if: ${{ steps.clean.outputs.status == 'success' && !cancelled() }}
+        run: |
+          bash scripts/check-kernel.sh "${{ inputs.kernel_repo }}" "${{ inputs.kernel_usage }}" \
+               "${{ inputs.openwrt_kernel }}" "${{ secrets.GITHUB_TOKEN }}"
 
       # 把 overlay/ 里的补丁叠加到上游打包层（make-openwrt），改的是 runner 上的上游副本，
       # 本仓库依旧不保存上游代码。overlay/ 为空时这一步什么都不做。
