@@ -29,148 +29,35 @@ on:
           - lede_master
           - immortalwrt_master
       openwrt_board:
-        description: "Select device board"
+        description: "Pick one device board（下拉选择；一次只选一个，要多个用下面的 extra_boards）"
         required: false
         default: "all"
         type: choice
         options:
           - all
-          - s905d_s905l3a_s905l3b_a311d-oes_s922x-oes-plus_wxy-oect_allwinner
-          - allwinner
           - amlogic
           - rockchip
-          - rockchip50
-          - rockchip50_100
-          - rockchip100_150
+          - allwinner
           - first50
-          - range50_100
-          - range100_150
           - last50
-          - a311d-oes_s922x-oes-plus_wxy-oect
-          - nsy-g16-plus_nsy-g68-plus_bdy-g18-pro_bdy-g98
-          - s905d_s905x3_s912_s922x-ct2000
-          - a311d
-          - a311d-oes
-          - alark35-3500
-          - anas3035
-          - ai3399-c
-          - aio-3399b
-          - aio-3399c
-          - aio-3399c-ai
-          - bdkj-bd-one
-          - bdy-g18-pro
-          - bdy-g98
-          - beikeyun
-          - boca-tcn100
-          - boca-tcn200
-          - bt-100m
-          - bt-1000m
-          - cd1000
-          - chainedbox
-          - cm3588-nas
-          - crrc
-          - dc-a588
-          - dg3399
-          - dg-nas-lite
-          - dg-tn3568
-          - dlfr100
-          - e20c
-          - e25
-          - eaidk-610
-          - easepi-a2
-          - easepi-r2
-          - elfboard-elf2
-          - emb3531
-          - fine3399
-          - firefly-itx-3588j
-          - firefly-jd4
-          - firefly-rk3399
-          - fmx1-pro
-          - fmx1-pro-b
-          - gea-6319
-          - gzpeite-p01
-          - h28k
-          - h339pc
-          - h618-ai-douhe
-          - h618-devboard
-          - h66k
-          - h68k
-          - h69k
-          - h88k
-          - h88k-v3
-          - h96-max-m2
-          - hd9901
-          - hk1-rbox-k8s
-          - houzzkit-f1
-          - hs530r
-          - ht2
-          - hugsun-x99
-          - indiedroid-nova
-          - ipc-r
-          - jp-tvbox
-          - kickpi-k11c-v12
-          - king3399
-          - kylin3399
-          - lckfb-tspi
-          - lckfb-tspi-3m
-          - leez
-          - lubancat-1
-          - lubancat-2
-          - lubancat-3
-          - lubancat-4
-          - lubancat-5
-          - lx-r3s
-          - lyt-t68m
-          - lz-d3568
-          - lz-d3588
-          - lz-k3568
-          - lzk4
-          - md1000
-          - mrkaio-m68s
-          - mytv-net1
-          - nanopc-t4
-          - nanopc-t6
-          - nanopi-m5
-          - nanopi-r5c
-          - nanopi-r5s
-          - nanopi-som
-          - nsy-g16-plus
-          - nsy-g68-plus
-          - orangepi-3b
-          - orangepi-5-plus
-          - orangepi-5-pro
-          - orangepi-5-ultra
-          - orangepi-5b
-          - orangepi-zero3
-          - painet-p3
-          - painet-p5
-          - panther-x2
-          - photonicat
-          - quarkpi-ca2
-          - r66s
-          - r68s
-          - recomputer-rk3576-devkit
-          - renegade-rk3328
-          - rk3318-box
-          - roceos-k40pro
-          - rock-5-itx
-          - rock-3a
-          - rock-3b
-          - rock-3c
-          - rock5b
-          - rock5c
-          - ruisen-box
-          - s905
-          - s905-beelink-mini
-          - s905-mxqpro-plus
           - s905d
+          - s905d-n1-thresh
           - s905d-ki-pro
           - s905d-sml5442tw
-          - s905d3-khadas-vim3l
+          - s905x
+          - s905x-b860h
+          - s905x-nexbox-a95x
+          - s905x-tx9
+          - s905x-t95
+          - s905x-tbee
+          - s905w
+          - s905w-w95
+          - s905w-x96-mini
+          - s905w-x96w
           - s905l
+          - s905l-mg101
           - s905l-aurora-1s
           - s905l-b860av21u
-          - s905l-mg101
           - s905l2
           - s905l2-e900v21e
           - s905l2-wojia
@@ -178,122 +65,247 @@ on:
           - s905l3-cm211
           - s905l3-unt400g1
           - s905l3-unt402a
+          - s905l3b-e900v22e
+          - s905l3b
+          - s905l3b-unt403a
+          - s905l3b-rg020et-ca
+          - s905l3b-ip103h
+          - s905l3b-m302a
+          - s905l3b-e900v22d
+          - s905l3b-e900v21d
+          - s905mb
+          - s905lb-r3300l
+          - s905lb-q96-mini
+          - s905lb-ipbs9505
+          - s905w2-x98mini
+          - s905l3b-ty1612
+          - s912
+          - s912-zyxq-fake
+          - s912-h96pro-plus
+          - s912-x92
+          - s912-phicomm-t1
+          - s912-m8s-pro
+          - s912-t95z-plus
+          - s912-tx9-pro-3g
+          - s912-tx9-pro-2g
+          - s912-nexbox-a1
+          - s912-nexbox-a2
+          - s912-tx8-max
+          - s912-onecloudpro
+          - s912-onecloudpro-2
+          - s905x2
+          - s905x2-x96max-2g
+          - s905x2-km3
           - s905l3a
           - s905l3a-cm311
           - s905l3a-m401a
-          - s905l3b
-          - s905l3b-e900v21d
-          - s905l3b-e900v22d
-          - s905l3b-e900v22e
-          - s905l3b-ip103h
-          - s905l3b-m302a
-          - s905l3b-rg020et-ca
-          - s905l3b-unt403a
-          - s905lb-ipbs9505
-          - s905lb-q96-mini
-          - s905lb-r3300l
-          - s905mb
-          - s905w
-          - s905w-w95
-          - s905w-x96-mini
-          - s905w-x96w
-          - s905x
-          - s905x-b860h
-          - s905x-nexbox-a95x
-          - s905x-t95
-          - s905x-tbee
-          - s905x-tx9
-          - s905x2
-          - s905x2-b860h-v5
-          - s905x2-km3
-          - s905x2-x96max-2g
-          - s905x2-hg680fj
           - s905x2-w103d
-          - s905x3
-          - s905x3-2101
-          - s905x3-a100
-          - s905x3-a95xf3
-          - s905x3-a95xf3-gb
-          - s905x3-b
-          - s905x3-h96max
-          - s905x3-hk1
-          - s905x3-ip1001m
-          - s905x3-q1
-          - s905x3-q2
-          - s905x3-tox1
-          - s905x3-tx3
-          - s905x3-tx3-bz
-          - s905x3-ugoosx3
-          - s905x3-whale
-          - s905x3-x88-pro-x3
-          - s905x3-yzd-s18
-          - s905x3-x96air
-          - s905x3-x96air-gb
-          - s905x3-x96max
-          - s912
-          - s912-h96pro-plus
-          - s912-m8s-pro
-          - s912-nexbox-a1
-          - s912-nexbox-a2
-          - s912-onecloudpro
-          - s912-phicomm-t1
-          - s912-t95z-plus
-          - s912-tx8-max
-          - s912-tx9-pro-2g
-          - s912-tx9-pro-3g
-          - s912-x92
-          - s912-zyxq-fake
-          - s922x
-          - s922x-ct2000
+          - s905x2-hg680fj
+          - s905x2-b860h-v5
+          - a311d
           - s922x-gtking
+          - s922x
           - s922x-gtkingpro-h
-          - s922x-odroid-n2
-          - s922x-oes-plus
           - s922x-reva
           - s922x-ugoos-am6
-          - seewo-sv21
-          - seewo-sv50
-          - smart-am40
+          - s922x-odroid-n2
+          - s922x-ct2000
+          - a311d-oes
+          - s922x-oes-plus
+          - s905x3
+          - s905x3-x96max
+          - s905x3-x96max-oc
+          - s905x3-ip1001m
+          - s905x3-a100
+          - s905x3-2101
+          - s905x3-q1
+          - s905x3-q2
+          - s905x3-x96air-gb
+          - s905x3-x96air
+          - s905x3-b
+          - s905x3-hk1
+          - s905x3-hk1-oc
+          - s905x3-h96max
+          - s905x3-h96max-oc
+          - s905x3-ugoosx3
+          - s905x3-ugoosx3-oc
+          - s905x3-tx3
+          - s905x3-tx3-oc
+          - s905x3-tx3-bz
+          - s905x3-tx3-bz-oc
+          - s905x3-a95xf3-gb
+          - s905x3-a95xf3
+          - s905x3-x88-pro-x3
+          - s905x3-whale
+          - s905x3-tox1
+          - s905d3-khadas-vim3l
+          - s905x3-yzd-s18
+          - s905x3-x96max-plus2-ai
+          - x96-max-plus-ultra
+          - w152d
+          - s905
+          - s905-mxqpro-plus
+          - s905-beelink-mini
+          - rock5b
+          - ipc-r
+          - h88k
+          - h88k-v3
+          - rock5c
+          - orangepi-5-plus
+          - orangepi-5-pro
+          - orangepi-5-ultra
+          - orangepi-5b
+          - dc-a588
+          - cm3588-nas
+          - rock-5-itx
+          - lz-d3588
+          - boca-tcn100
+          - boca-tcn200
+          - firefly-itx-3588j
+          - indiedroid-nova
+          - lubancat-4
           - smart-am60
-          - station-m1
-          - station-m2
-          - station-p2
-          - sv-33a6x
-          - sv-33a6x-vpu
+          - seewo-sv50
+          - easepi-r2
+          - nanopc-t6
+          - bdy-g98
+          - youyeetoo-yy3588
+          - youyeetoo-r1-v3
+          - elfboard-elf2
+          - quarkpi-ca2
+          - lubancat-5
+          - lckfb-tspi-4m
+          - r66s
+          - r68s
+          - e25
+          - nanopi-r5s
+          - nanopi-r5c
+          - h66k
+          - h68k
+          - h69k
+          - seewo-sv21
+          - mrkaio-m68s
           - swan1-w28
-          - sw799
-          - sz3390
-          - taram
-          - tanix-tx6
-          - tb-ls3399
-          - tn3399
-          - torder-r10d
-          - tpm312
-          - tps781
-          - tqc-a01
-          - tvi3315a
-          - vontar-h618
-          - vplus
+          - ruisen-box
+          - dg-tn3568
+          - alark35-3500
+          - anas3035
           - wocyber-a3
+          - photonicat
+          - nsy-g16-plus
+          - nsy-g68-plus
+          - bdy-g18-pro
+          - gzpeite-p01
+          - lz-k3568
+          - bdkj-bd-one
+          - station-p2
+          - lz-d3568
+          - lyt-t68m
+          - lubancat-2
+          - rock-3b
+          - easepi-a2
+          - roceos-k40pro
+          - dg-nas-lite
+          - houzzkit-f1
+          - youyeetoo-yy3568
+          - ztl-a568
+          - rock-3a
+          - z93a
+          - linkfog-ala2
+          - panther-x2
+          - jp-tvbox
+          - lckfb-tspi
+          - orangepi-3b
+          - station-m2
           - wxy-oect
           - wxy-oect-mod
-          - x88pro13
           - x88pro20
-          - x96-max-plus-ultra
+          - lubancat-1
+          - rock-3c
+          - md1000
+          - kickpi-k11c-v12
+          - torder-r10d
+          - h96-tvbox
+          - cx3566-z
+          - eaidk-610
+          - king3399
+          - tn3399
+          - kylin3399
+          - zcube1-max
+          - tvi3315a
+          - xiaobao
+          - smart-am40
+          - crrc
+          - zysj
+          - dlfr100
+          - emb3531
+          - leez
+          - firefly-rk3399
+          - dg3399
+          - fine3399
+          - sw799
+          - lx-r3s
+          - hugsun-x99
+          - tb-ls3399
+          - hs530r
+          - tpm312
+          - zk-r39a
+          - yskj
+          - taram
+          - gea-6319
+          - firefly-jd4
+          - fmx1-pro
+          - fmx1-pro-b
+          - nanopc-t4
+          - aio-3399b
+          - aio-3399c
+          - aio-3399c-ai
+          - sv-33a6x
+          - sv-33a6x-vpu
+          - nanopi-som
+          - sz3390
+          - h339pc
+          - lzk4
+          - tps781
+          - ai3399-c
+          - hd9901
+          - beikeyun
+          - chainedbox
+          - station-m1
+          - renegade-rk3328
+          - rk3318-box
+          - h28k
+          - e20c
+          - h96-max-m2
+          - hk1-rbox-k8s
+          - ht2
+          - cd1000
+          - x88pro13
+          - xingyicloud
+          - mytv-net1
+          - nanopi-m5
+          - lckfb-tspi-3m
+          - recomputer-rk3576-devkit
+          - lubancat-3
+          - vplus
+          - tanix-tx6
+          - tqc-a01
+          - orangepi-zero3
+          - h618-devboard
           - x98h
           - x98h-100mb
-          - xiaobao
-          - xingyicloud
+          - vontar-h618
+          - bt-100m
+          - bt-1000m
+          - painet-p3
+          - painet-p5
+          - h618-ai-douhe
           - ydzy-box
-          - youyeetoo-r1-v3
-          - youyeetoo-yy3568
-          - youyeetoo-yy3588
-          - yskj
-          - z93a
-          - zcube1-max
-          - zk-r39a
-          - ztl-a568
-          - zysj
+      extra_boards:
+        description: "Additional boards（可选，逗号分隔，如 s905l3b,a311d-oes；会和上面选的合在一起，逐个机型独立打包）"
+        required: false
+        default: ""
+        type: string
       openwrt_kernel:
         description: "Select kernel version"
         required: false
@@ -334,6 +346,8 @@ on:
           - stable
           - flippy
           - beta
+          - rk35xx
+          - rk3588
       openwrt_ip:
         description: "Set OpenWrt default IP address."
         required: false
@@ -360,6 +374,11 @@ on:
           - ophub
           - angel
           - yourname
+      same_kernel_usage_only:
+        description: "默认 false = 和 ophub 一样，选了哪些机型就全试（缺内核的逐个跳过）；true = 只编本次 kernel_usage 那一批"
+        required: false
+        default: false
+        type: boolean
 
 env:
   TZ: Etc/UTC
@@ -606,10 +625,11 @@ jobs:
         run: |
           bash scripts/package-boards.sh \
             "openwrt/output/*rootfs.tar.gz" \
-            "${{ inputs.openwrt_board }}" \
+            "${{ inputs.openwrt_board }},${{ inputs.extra_boards }}" \
             "${{ inputs.kernel_repo }}" "${{ inputs.kernel_usage }}" \
             "${{ inputs.auto_kernel }}" "${{ inputs.openwrt_kernel }}" \
-            "${{ inputs.openwrt_ip }}" "" "${{ inputs.builder_name }}"
+            "${{ inputs.openwrt_ip }}" "" "${{ inputs.builder_name }}" \
+            "${{ inputs.same_kernel_usage_only == true && '1' || '0' }}"
 
       # 只要产出了镜像就上传，不看打包步骤成没成功
       - name: Upload packaged OpenWrt to Release
