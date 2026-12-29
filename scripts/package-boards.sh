@@ -9,6 +9,8 @@
 #   结果就是：已经打好的镜像全废，Release 里一个都不上传。
 #
 #   本脚本把这件事拆开：
+#     - 先把机型写法（all / rockchip / first50 / 逗号列表）展开成具体机型，并按 kernel_usage
+#       过滤掉"只认别的 tag"的机型（选 beta 就不编只认 rk35xx 的板，见 list-boards.sh）
 #     - 每个机型单独跑一次 remake（内核文件在 make-openwrt/kernel 里复用，不重复下载）
 #     - 跑之前先用 check-kernel.sh 验这个机型的内核在不在，不在就跳过并记原因
 #     - remake 失败也只是记一笔，继续下一个机型
@@ -17,6 +19,7 @@
 #   用法:
 #     bash scripts/package-boards.sh <rootfs 路径或通配> <机型列表> [内核仓库] [usage]
 #                                   [auto_kernel] [openwrt_kernel] [IP] [boot/rootfs 大小] [builder]
+#                                   [usage 过滤 1|0]
 #   例:
 #     bash scripts/package-boards.sh "openwrt/output/*rootfs.tar.gz" \
 #          "s905l3b,a311d-oes,s922x-oes-plus" tanghuafu-blip/kernel stable false 6.12.y
@@ -32,6 +35,7 @@ KVER="${6:-}"
 OIP="${7:-192.168.1.1}"
 OSIZE="${8:-}"
 BUILDER="${9:-ophub}"
+USAGE_FILTER="${10:-0}"     # 0=和 ophub 一样，机型全试（缺内核的逐个跳过）；1=只编 kernel_usage 那一批
 
 UPSTREAM_REPO="${UPSTREAM_REPO:-https://github.com/ophub/amlogic-s9xxx-openwrt.git}"
 UPSTREAM_REF="${UPSTREAM_REF:-}"
@@ -85,38 +89,32 @@ find "${UP}/openwrt-armsr" -maxdepth 1 -name '*.tar.gz' -delete 2>/dev/null || t
 cp -f "${ROOTFS}" "${UP}/openwrt-armsr/"
 log "rootfs 已就位: ${UP}/openwrt-armsr/$(basename "${ROOTFS}")"
 
-#-------------------------------------------------- 5. 逐机型打包
-is_group_token() {
-    case "${1}" in
-        all|amlogic|rockchip|allwinner|first[0-9]*|last[0-9]*|*[0-9]_[0-9]*) return 0 ;;
-        *) return 1 ;;
-    esac
-}
+#-------------------------------------------------- 5. 展开机型 + 按所选 tag 过滤
+# 这一步对应"原作者能正确判断"的部分：机型库里第 9 列 KERNEL_TAGS 写成 stable 的机型才会
+# 跟着 -u 走；写成 rk35xx / rk3588 的机型不吃 -u。所以选了 beta，就不该再去编那些
+# 只认 kernel_rk35xx 的板子（否则一缺内核就整轮报废）。展开交给 list-boards.sh。
+if [[ "${USAGE_FILTER}" == "1" ]]; then
+    FILTER_USAGE="${KUSAGE}"
+else
+    FILTER_USAGE="-"
+    log "same_kernel_usage_only=false → 不做 tag 过滤，所有机型都尝试打包"
+fi
 
-collect_output() {
-    local n=0 f
-    for f in "${UP}/openwrt/out"/*; do
-        [[ -f "${f}" ]] || continue
-        cp -f "${f}" "${OUT}/" 2>/dev/null && n=$((n + 1))
-    done
-    echo "${n}"
-}
-
-IFS=',' read -ra BOARD_LIST <<< "${BOARDS// /}"
+mapfile -t BOARD_LIST < <(bash "${SELF_DIR}/list-boards.sh" "${BOARDS}" "${FILTER_USAGE}")
+if [[ "${#BOARD_LIST[@]}" -eq 0 ]]; then
+    echo "::error::机型 [ ${BOARDS} ] 展开后是空的（可能全被 kernel_usage=${KUSAGE} 过滤掉了）。改法：把 kernel_usage 换成这些机型需要的 tag，或把 same_kernel_usage_only 设为 false"
+    exit 1
+fi
 log "机型列表（${#BOARD_LIST[@]} 项）: ${BOARD_LIST[*]}"
 
 for b in "${BOARD_LIST[@]}"; do
     [[ -z "${b}" ]] && continue
 
-    # 5.1 先验这个机型的内核在不在
-    if is_group_token "${b}"; then
-        log "机型组 [ ${b} ]：分组内机型较多，跳过逐机型预检，直接交给 remake"
-    else
-        if ! bash "${SELF_DIR}/check-kernel.sh" "${KREPO}" "${KUSAGE}" "${b}" "${AUTO}" "${KVER}" "${TOKEN}"; then
-            warn "跳过机型 [ ${b} ]：内核不可用（详见上面 [kernel] 输出）"
-            SKIP_BOARDS+=("${b}（内核不可用）")
-            continue
-        fi
+    # 5.1 先验这个机型的内核在不在（含"资产名 vs 包内文件名"探测）
+    if ! bash "${SELF_DIR}/check-kernel.sh" "${KREPO}" "${KUSAGE}" "${b}" "${AUTO}" "${KVER}" "${TOKEN}"; then
+        warn "跳过机型 [ ${b} ]：内核不可用（详见上面 [kernel] 输出）"
+        SKIP_BOARDS+=("${b}（内核不可用）")
+        continue
     fi
 
     # 5.2 跑 remake，失败只记账不中断

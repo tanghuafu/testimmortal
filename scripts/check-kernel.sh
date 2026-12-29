@@ -62,7 +62,9 @@ else
     mapfile -t HIT < <(
         awk -F':' -v want="${BOARDS// /}" '
             function trim(s) { gsub(/^[[:space:]]+/, "", s); gsub(/[[:space:]]+$/, "", s); return s }
-            /^[[:space:]]*[0-9]+[[:space:]]*:/ {
+            # ID 列不只数字：amlogic 是 101，rockchip 是 r306，allwinner 是 w209
+            /^[[:space:]]*[A-Za-z]*[0-9]+[[:space:]]*:/ {
+                if (NF < 15) next;
                 tags = trim($9); plat = trim($10); board = trim($14); build = trim($15);
                 if (tags == "" || board == "") next;
                 n = split(want, arr, /[_,]/);
